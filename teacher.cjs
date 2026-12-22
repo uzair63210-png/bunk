@@ -6,9 +6,14 @@ async function decide(event,key,send=fetch){
  const rules='You direct a college instructor in a stealth game. Choose the response to the observed action. warn gives a short chance to sit, intercept pursues immediately on clear evidence, watch increases vigilance for a hidden phone or quiet movement. Distinguish a first arrival from a repeated escape. Return JSON only with strategy (warn, intercept, watch) and line (natural English instruction to this student, max 10 words, no labels). Never assume actions you cannot see.'
  const r=await send('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(6500),body:JSON.stringify({contents:[{parts:[{text:rules+'\n'+JSON.stringify(event)}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:512}})})
  if(!r.ok)throw Error('Service '+r.status)
- const data=await r.json(),a=JSON.parse(data.candidates[0].content.parts.filter(p=>!p.thought).map(p=>p.text).join(''))
- if(!strategies.includes(a.strategy)||typeof a.line!=='string'||!a.line.trim())throw Error('Bad decision')
- return {strategy:a.strategy,line:a.line.trim().slice(0,95)}
+ const data=await r.json()
+ const parts=data?.candidates?.[0]?.content?.parts
+ if(!Array.isArray(parts))throw Error('Bad decision')
+ const a=JSON.parse(parts.filter(p=>!p.thought).map(p=>p.text).join(''))
+ if(!strategies.includes(a?.strategy)||typeof a.line!=='string'||!a.line.trim())throw Error('Bad decision')
+ const line=a.line.trim().replace(/\s+/g,' ').slice(0,95)
+ if(!line)throw Error('Bad decision')
+ return {strategy:a.strategy,line}
 }
 function server(key,send){
  let next=0
@@ -23,7 +28,13 @@ function server(key,send){
  if(Date.now()<next)return end(429,{})
  try{
  let body='';for await(let c of req){body+=c;if(body.length>512)return end(413,{})}
- let {teacher,action,prior,minutes,repeat}=JSON.parse(body)
+ let event
+ try{
+  event=JSON.parse(body)
+ }catch{
+  return end(400,{error:'Invalid JSON'})
+ }
+ let {teacher,action,prior,minutes,repeat}=event
  if(!['class begins','walking','leaving','whispering','phone','running','jumping','sneaking'].includes(action)||![teacher,prior,minutes,repeat].every(n=>Number.isInteger(n)&&n>=0&&n<=9999)||teacher>4)return end(400,{})
  next=Date.now()+4000
  let name=['Prof. Rao','Mr. Sen','Dr. Nair','Prof. Das','Ms. Iyer'][teacher]
