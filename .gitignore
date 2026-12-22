@@ -13,3 +13,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Netlify local state and build output
+.netlify
+public/

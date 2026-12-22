@@ -1,0 +1,10 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "public"
+  command = "mkdir -p public && cp BUNK.html public/index.html"
+
+[[redirects]]
+  from = "/BUNK.html"
+  to = "/"
+  status = 301
